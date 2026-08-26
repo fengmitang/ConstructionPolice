@@ -22,5 +22,5 @@ USER procurement
 
 EXPOSE 8000
 
-# Development-only keepalive. Replace with the final FastAPI command when its entry point is ready.
+# Development keepalive; start the API manually with the command documented in README.md.
 CMD ["tail", "-f", "/dev/null"]

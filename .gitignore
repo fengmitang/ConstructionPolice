@@ -1,6 +1,12 @@
 # Local secrets
 .env
-.env.docker
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
 
 # Python
 __pycache__/
@@ -8,6 +14,13 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
+.cache/
+/models/
+/checkpoints/
+*.bin
+*.ckpt
+*.gguf
+*.safetensors
 
 # Coverage and build output
 .coverage

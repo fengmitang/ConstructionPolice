@@ -10,7 +10,7 @@ services:
     hostname: construction-police
     restart: unless-stopped
     working_dir: /workspace
-    # Development-only keepalive until the final FastAPI entry point is ready.
+    # Development keepalive; start the API manually with the command documented in README.md.
     command: ["tail", "-f", "/dev/null"]
     ports:
       - "8000:8000"
