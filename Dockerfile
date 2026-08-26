@@ -1,26 +1,26 @@
-FROM python:3.12-slim
+FROM procurement-mind-app:local
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+LABEL org.opencontainers.image.title="ConstructionPolice" \
+      org.opencontainers.image.description="ConstructionPolice development runtime" \
+      com.docker.compose.project="construction-police" \
+      com.docker.compose.service="backend"
 
-RUN groupadd --gid 10001 procurement \
-    && useradd --uid 10001 --gid procurement --create-home --shell /usr/sbin/nologin procurement
+USER root
 
-WORKDIR /app
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip install --no-cache-dir "pytest==8.4.2" \
+    && mkdir -p /workspace \
+    && chown procurement:procurement /workspace
 
-COPY pyproject.toml README.md alembic.ini ./
-COPY app ./app
-COPY agent_app ./agent_app
-COPY migrations ./migrations
-COPY frontend ./frontend
+RUN git config --system --add safe.directory /workspace
 
-RUN python -m pip install . \
-    && mkdir -p /app/.data/chroma \
-    && chown -R procurement:procurement /app/.data
+WORKDIR /workspace
 
 USER procurement
 
-EXPOSE 8000 8100
+EXPOSE 8000
 
-CMD ["python", "-m", "uvicorn", "agent_app.main:app", "--host", "0.0.0.0", "--port", "8100"]
+# Development-only keepalive. Replace with the final FastAPI command when its entry point is ready.
+CMD ["tail", "-f", "/dev/null"]
