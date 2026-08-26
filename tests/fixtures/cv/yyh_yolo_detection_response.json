@@ -1,0 +1,26 @@
+{
+  "success": true,
+  "data": {
+    "detections": [
+      {
+        "bbox": [128.0, 96.0, 364.0, 288.0],
+        "confidence": 0.947,
+        "class": "大门",
+        "category": "临时设施",
+        "color": [255, 128, 0]
+      },
+      {
+        "bbox": [402.0, 310.0, 1180.0, 462.0],
+        "confidence": 0.913,
+        "class": "施工道路",
+        "category": "道路",
+        "color": [0, 160, 255]
+      }
+    ],
+    "class_counts": {
+      "大门": 1,
+      "施工道路": 1
+    },
+    "message": "检测完成"
+  }
+}
