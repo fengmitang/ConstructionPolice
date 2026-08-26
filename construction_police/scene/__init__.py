@@ -1,3 +1,4 @@
+from construction_police.scene.adapter import SceneAdapter, SceneAdapterError
 from construction_police.scene.cv_client import (
     CVClient,
     CVClientError,
@@ -16,4 +17,6 @@ __all__ = [
     "CVResponse",
     "CVResponseError",
     "CVTimeoutError",
+    "SceneAdapter",
+    "SceneAdapterError",
 ]
