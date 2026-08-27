@@ -26,6 +26,8 @@ class RuleReranker(Protocol):
 
 
 class HybridRuleRetriever:
+    """Supplemental semantic retrieval; it does not define the required audit scope."""
+
     def __init__(
         self,
         rule_set: RuleSet,
@@ -141,6 +143,7 @@ class HybridRuleRetriever:
 
     @staticmethod
     def _inject_mandatory(items: list[RetrievedRule], stage_rules: Sequence[Rule]) -> None:
+        """Prevent mandatory Rules in this supplemental candidate pool from being dropped."""
         present = {item.rule.rule_id for item in items}
         for rule in stage_rules:
             if not rule.mandatory or rule.rule_id in present:
