@@ -15,6 +15,7 @@ ConstructionPolice MVP 面向施工平面图：从图纸识别得到标准场景
 - **Task 5：真实 Rule 数据。** 从真实规范整理 12 条原子 Rule，建立可校验、可加载的 MVP RuleSet；SIMPLE Rule 当前仅使用最小 `exists`、`count` verification spec，能力不足的空间关系保持 COMPLEX。
 - **Task 6：Rule Scope 与 Hybrid Rule Retrieval。** 建立确定性 RuleScopeSelector，以及 Qdrant Dense、中文 BM25、RRF、可替换 Reranker 与 Mandatory Rule Injection；必审范围不由语义检索 top-k 决定。
 - **Task 7：Deterministic Audit Tools。** 建立由 verification spec 驱动的统一确定性执行器，支持按 canonical class 执行 `exists` 与 `count + minimum`，输出包含观察数量、验证条件、命中图元和可验证性的 Evidence。
+- **Task 8：Audit Workflow / Router。** 使用 LangGraph 串联确定性 Rule Scope、逐规则 mode 路由和 AuditState 聚合；SIMPLE Rule 进入确定性执行器，COMPLEX Rule 进入 pending 路径等待后续 Planner 接入。
 
 ## 3. 当前稳定架构
 
@@ -25,9 +26,10 @@ Image
 → Semantic Alignment
 → RuleScopeSelector
 → Required Rule Bundle
-→ Deterministic Audit Tools
-→ Evidence
-→ Audit
+→ Audit Workflow / Rule Mode Router
+  ├─ SIMPLE → Deterministic Audit Tools → Evidence
+  └─ COMPLEX → Pending Complex Audit
+→ AuditState
 ```
 
 Hybrid Retrieval 作为扩展检索基础设施保留，不参与当前 Required Rule Bundle 的完整性判定；后续主要用于大规模规范中的 supplemental rule discovery，以及 Complex Rule 的规范知识补充与 RAG context retrieval。
@@ -44,6 +46,7 @@ FastAPI 独立主链路当前提供 `/health`；上传审查 API、Rule 检索�
 - `RuleScopeSelector` 只根据 `SceneContext.stage` 与 `Rule.applicable_stages` 返回当前阶段全部适用 Rule，不读取场景图元、不做 top-k，也不依赖 embedding、BM25 或 LLM。
 - Rule Retrieval 先按 `DrawingStage` 确定性过滤 supplemental 候选，再执行 Dense/BM25；RRF 默认 `k=60`，外部 Dense 或 Reranker 失败时保留可用检索路径。
 - `mandatory` 不定义基础 audit scope；其职责是在 Rule 已进入当前 scope 并参与 supplemental semantic retrieval 时，保证该 Rule 不因未召回而被淘汰，且注入不重复。
+- Audit Workflow 按 RuleSet 原顺序逐条处理当前阶段全部 Rule；SIMPLE 证据通过 `rule_id` 关联来源规则，COMPLEX 只进入 `pending_complex_rules`，不提前产生最终判定。
 - Dense 正式 backend 使用独立 Qdrant collection `construction_police_rules`；Rule point 使用确定性 ID，payload 保留 `rule_id` 与 `applicable_stages`，索引和 upsert 可重复执行。
 - 所有下游审查能力只依赖标准化 `SceneContext`；缺少 scale、polygon、topology 或作业半径等能力时显式记录，不推测。
 - 最终状态由确定性 Judge 产生；仅 `FAIL` 扣分，`NEED_REVIEW` 不自动扣分，系统或 Tool 错误进入 `ERROR`。
@@ -57,6 +60,7 @@ FastAPI 独立主链路当前提供 `/health`；上传审查 API、Rule 检索�
 - RuleSet 加载入口：`construction_police.rules.load_rule_set`，同时校验 Rule Schema、rule_id 唯一性和实体 canonical_id 存在性。
 - 必审范围入口：`construction_police.rules.RuleScopeSelector`，输出当前阶段完整 Required Rule Bundle。
 - SIMPLE Rule 执行入口：`construction_police.audit.DeterministicRuleExecutor`；当前支持 `exists`、`count + minimum`，只产出事实与验证结果，不负责判定扣分或汇总计分。
+- 审查编排入口：`construction_police.workflow.AuditWorkflow`；输出保留 scene、required rules、Evidence、路由 trace 与 pending complex rules 的 `AuditState`。
 - Rule Retrieval 入口：`construction_police.retrieval.HybridRuleRetriever`；结果保留 dense/sparse rank 与 score、RRF score、可选 rerank score 和 mandatory 注入标记。
 - Docker Compose 提供独立 Qdrant 服务和持久化 volume；Python Dense provider 与 Qdrant backend 解耦，测试可注入确定性 provider/client double。
 - CV fixture：`tests/fixtures/cv/yyh_yolo_detection_response.json`；符合已确认字段层级及 `class_counts` 契约，但目前是构造的 cache-compatible fixture，并非已从上游缓存下载的原始样本。
@@ -65,12 +69,12 @@ FastAPI 独立主链路当前提供 `/health`；上传审查 API、Rule 检索�
 
 ## 6. 当前开发位置
 
-Task 0–Task 7 已完成。下一开发阶段是 **Task 8：Audit Workflow**；尚未开始 Geometry Tool、LangGraph、Agent、Judge、Scorer 或 Report 开发。
+Task 0–Task 8 已完成。下一开发阶段是 **Task 9：Complex Audit 路径接入**；尚未实现 Planner、LLM、Judge、Scorer 或 Report。
 
 ## 7. 后续开发顺序
 
 ```text
-Task 8 Audit Workflow
+Task 9 Complex Audit Path / Planner
 ```
 ## 8. 外部依赖状态
 
