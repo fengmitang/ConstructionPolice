@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 import yaml
-from pydantic import ValidationError
 
-from construction_police.domain import DrawingStage, RuleMode, RuleSet
+from construction_police.domain import DrawingStage, Rule, RuleSet
 from construction_police.rules import DEFAULT_RULE_SET_PATH, load_rule_set
+from construction_police.semantics import load_domain_terms
 
 SOURCE_PATH = Path(__file__).resolve().parents[2] / "knowledge" / "source" / "rules.txt"
 ALL_STAGES = set(DrawingStage)
@@ -56,43 +56,23 @@ def test_rules_trace_to_current_source_snapshot() -> None:
         assert rule.version == source_version
 
 
-def test_entities_resolve_and_verification_specs_use_supported_shape() -> None:
+def test_entities_resolve_against_domain_term_catalog() -> None:
     rule_set = load_rule_set()
-    simple_rules = [rule for rule in rule_set.rules if rule.mode is RuleMode.SIMPLE]
-    complex_rules = [rule for rule in rule_set.rules if rule.mode is RuleMode.COMPLEX]
+    catalog = load_domain_terms()
 
-    assert len(simple_rules) == 7
-    assert len(complex_rules) == 5
-    assert {rule.verification_spec.operator for rule in simple_rules} == {"exists", "count"}
-    assert all(rule.verification_spec.entity in rule.entities for rule in simple_rules)
-    assert all(rule.verification_spec is None for rule in complex_rules)
+    assert all(entity in catalog.by_id for rule in rule_set.rules for entity in rule.entities)
+
+
+def test_rule_contract_has_no_execution_routing_fields() -> None:
+    assert "mode" not in Rule.model_fields
+    assert "verification_spec" not in Rule.model_fields
 
 
 def test_loader_rejects_entity_missing_from_domain_term_catalog(tmp_path: Path) -> None:
     payload = yaml.safe_load(DEFAULT_RULE_SET_PATH.read_text(encoding="utf-8"))
     payload["rules"][0]["entities"] = ["invented_entity"]
-    payload["rules"][0]["verification_spec"]["entity"] = "invented_entity"
     rule_path = tmp_path / "invalid_rules.yaml"
     rule_path.write_text(yaml.safe_dump(payload, allow_unicode=True), encoding="utf-8")
 
     with pytest.raises(ValueError, match="invented_entity"):
         load_rule_set(rule_path)
-
-
-@pytest.mark.parametrize(
-    ("verification_spec", "message"),
-    [
-        ({"operator": "count", "entity": "site_gate"}, "requires minimum"),
-        ({"operator": "exists", "entity": "site_gate", "minimum": 1}, "must not define"),
-        ({"operator": "contains", "entity": "site_gate"}, "verification_spec.operator"),
-    ],
-)
-def test_rule_schema_rejects_invalid_verification_specs(
-    verification_spec: dict[str, object],
-    message: str,
-) -> None:
-    payload = yaml.safe_load(DEFAULT_RULE_SET_PATH.read_text(encoding="utf-8"))
-    payload["rules"][0]["verification_spec"] = verification_spec
-
-    with pytest.raises(ValidationError, match=message):
-        RuleSet.model_validate(payload)

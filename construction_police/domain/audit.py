@@ -110,7 +110,6 @@ class AuditState(DomainModel):
     rule_cursor: int = Field(default=0, ge=0)
     alignments: list[SemanticMapping] = Field(default_factory=list)
     current_rule: Rule | None = None
-    pending_complex_rules: list[Rule] = Field(default_factory=list)
     audit_plan: AuditPlan | None = None
     evidence: list[Evidence] = Field(default_factory=list)
     review_result: ReviewerDecision | None = None
