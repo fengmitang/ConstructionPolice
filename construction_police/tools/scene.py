@@ -1,14 +1,29 @@
-from pydantic import BaseModel, Field
+from functools import lru_cache
 
-from construction_police.audit import count_elements, element_exists, find_elements
+from pydantic import BaseModel, Field, field_validator
+
+from construction_police.audit import find_elements
 from construction_police.domain import SceneContext, ToolResult
 from construction_police.domain.common import DomainModel, Identifier
+from construction_police.semantics import DomainTermCatalog, load_domain_terms
+
+
+@lru_cache(maxsize=1)
+def _domain_term_catalog() -> DomainTermCatalog:
+    return load_domain_terms()
 
 
 class CanonicalClassInput(DomainModel):
     canonical_class: Identifier = Field(
         description="Canonical DomainTerm identifier matched against SceneElement.canonical_class"
     )
+
+    @field_validator("canonical_class")
+    @classmethod
+    def validate_known_canonical_class(cls, value: str) -> str:
+        if value not in _domain_term_catalog().by_id:
+            raise ValueError(f"unknown canonical_class: {value}")
+        return value
 
 
 def _validated_args(args: BaseModel) -> CanonicalClassInput:
@@ -25,11 +40,15 @@ class FindElementsTool:
     def invoke(self, scene: SceneContext, args: BaseModel) -> ToolResult:
         canonical_class = _validated_args(args).canonical_class
         matches = find_elements(scene, canonical_class)
+        element_ids = [element.element_id for element in matches]
         return ToolResult(
             tool=self.name,
             success=True,
-            value=[element.model_dump(mode="json") for element in matches],
-            element_ids=[element.element_id for element in matches],
+            value={
+                "matched_count": len(matches),
+                "element_ids": element_ids,
+            },
+            element_ids=element_ids,
             raw_values={
                 "canonical_class": canonical_class,
                 "matched_count": len(matches),
@@ -45,7 +64,7 @@ class CountElementsTool:
     def invoke(self, scene: SceneContext, args: BaseModel) -> ToolResult:
         canonical_class = _validated_args(args).canonical_class
         matches = find_elements(scene, canonical_class)
-        count = count_elements(scene, canonical_class)
+        count = len(matches)
         return ToolResult(
             tool=self.name,
             success=True,
@@ -63,7 +82,7 @@ class ElementExistsTool:
     def invoke(self, scene: SceneContext, args: BaseModel) -> ToolResult:
         canonical_class = _validated_args(args).canonical_class
         matches = find_elements(scene, canonical_class)
-        exists = element_exists(scene, canonical_class)
+        exists = bool(matches)
         return ToolResult(
             tool=self.name,
             success=True,

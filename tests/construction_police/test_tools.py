@@ -4,6 +4,7 @@ import json
 import pytest
 from pydantic import BaseModel, ValidationError
 
+from construction_police.audit import find_elements
 from construction_police.domain import (
     DrawingStage,
     SceneContext,
@@ -18,6 +19,7 @@ from construction_police.tools import (
     UnknownToolError,
     build_default_tool_registry,
 )
+from construction_police.tools import scene as scene_tools
 
 
 def make_scene(*canonical_classes: str | None) -> SceneContext:
@@ -71,10 +73,13 @@ def test_find_elements_tool_matches_exact_class_and_ignores_interference() -> No
         "canonical_class": "site_gate",
         "matched_count": 2,
     }
-    assert [item["element_id"] for item in result.value] == [
-        "element-1",
-        "element-4",
-    ]
+    assert result.value == {
+        "matched_count": 2,
+        "element_ids": ["element-1", "element-4"],
+    }
+    assert "bbox" not in result.value
+    assert "polygon" not in result.value
+    assert "attributes" not in result.value
 
 
 @pytest.mark.parametrize(
@@ -120,6 +125,43 @@ def test_element_exists_tool_returns_normal_boolean_fact(
     assert result.success is True
     assert result.value is expected
     assert result.error is None
+
+
+@pytest.mark.parametrize(
+    "tool_name",
+    ["find_elements", "count_elements", "element_exists"],
+)
+def test_valid_canonical_class_without_scene_match_is_normal_result(
+    tool_name: str,
+) -> None:
+    result = build_default_tool_registry().invoke(
+        tool_name,
+        make_scene("road", None),
+        {"canonical_class": "tower_crane"},
+    )
+
+    assert result.success is True
+    assert result.error is None
+    assert result.element_ids == []
+    if tool_name == "find_elements":
+        assert result.value == {"matched_count": 0, "element_ids": []}
+    elif tool_name == "count_elements":
+        assert result.value == 0
+    else:
+        assert result.value is False
+
+
+@pytest.mark.parametrize(
+    "tool_name",
+    ["find_elements", "count_elements", "element_exists"],
+)
+def test_unknown_canonical_class_is_invalid_tool_argument(tool_name: str) -> None:
+    with pytest.raises(InvalidToolArgumentsError, match="unknown canonical_class"):
+        build_default_tool_registry().invoke(
+            tool_name,
+            make_scene(),
+            {"canonical_class": "invented_canonical_id"},
+        )
 
 
 def test_default_registry_registers_all_scene_tools() -> None:
@@ -179,6 +221,15 @@ class RaisingTool:
         raise RuntimeError("deterministic failure")
 
 
+class InvalidResultTool:
+    name = "invalid_result_tool"
+    description = "Return the wrong result type for contract testing."
+    input_schema = CanonicalClassInput
+
+    def invoke(self, scene: SceneContext, args: BaseModel) -> ToolResult:
+        return {"success": True}  # type: ignore[return-value]
+
+
 def test_registry_returns_structured_result_for_tool_execution_error() -> None:
     registry = ToolRegistry([RaisingTool()])
 
@@ -190,6 +241,39 @@ def test_registry_returns_structured_result_for_tool_execution_error() -> None:
 
     assert result.success is False
     assert result.error == "Tool execution failed: deterministic failure"
+
+
+def test_registry_returns_diagnostic_error_for_non_tool_result() -> None:
+    registry = ToolRegistry([InvalidResultTool()])
+
+    result = registry.invoke(
+        "invalid_result_tool",
+        make_scene(),
+        {"canonical_class": "site_gate"},
+    )
+
+    assert result.success is False
+    assert result.error == "Tool returned invalid result type: dict"
+
+
+@pytest.mark.parametrize("tool_name", ["count_elements", "element_exists"])
+def test_count_and_exists_scan_scene_once(monkeypatch, tool_name: str) -> None:
+    calls = 0
+
+    def recording_find(scene: SceneContext, canonical_class: str):
+        nonlocal calls
+        calls += 1
+        return find_elements(scene, canonical_class)
+
+    monkeypatch.setattr(scene_tools, "find_elements", recording_find)
+
+    build_default_tool_registry().invoke(
+        tool_name,
+        make_scene("site_gate", "road"),
+        {"canonical_class": "site_gate"},
+    )
+
+    assert calls == 1
 
 
 def test_scene_tools_do_not_accept_rule_contract_inputs() -> None:

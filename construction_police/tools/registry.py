@@ -63,6 +63,12 @@ class ToolRegistry:
                 error=f"Tool execution failed: {exc}",
             )
 
+        if not isinstance(result, ToolResult):
+            return ToolResult(
+                tool=name,
+                success=False,
+                error=f"Tool returned invalid result type: {type(result).__name__}",
+            )
         if result.tool != name:
             return ToolResult(
                 tool=name,
