@@ -1,0 +1,147 @@
+rule_set_id: construction_layout_mvp
+name: 施工总平面图布置 MVP 首批规则
+version: task-5-v1
+rules:
+  - rule_id: foundation_tower_crane_exists
+    text: 基础施工阶段平面布置图应包含塔吊。
+    score: 0.2
+    entities: [tower_crane]
+    mandatory: true
+    mode: SIMPLE
+    verification_spec: {operator: exists, entity: tower_crane}
+    source: knowledge/source/rules.txt#1.3.1
+    version: sha256:918a99f7f12f4d7b594114d05bcec86f57047eb5bbe6368637c7a06ce5697b93
+    document_id: construction_layout_review_principles
+    applicable_stages: [FOUNDATION]
+
+  - rule_id: foundation_tower_crane_covers_main_building
+    text: 基础施工阶段的塔吊应完全覆盖主楼。
+    score: 0.2
+    entities: [tower_crane, main_building]
+    mandatory: true
+    mode: COMPLEX
+    verification_spec: null
+    source: knowledge/source/rules.txt#1.3.1.1
+    version: sha256:918a99f7f12f4d7b594114d05bcec86f57047eb5bbe6368637c7a06ce5697b93
+    document_id: construction_layout_review_principles
+    applicable_stages: [FOUNDATION]
+
+  - rule_id: foundation_tower_crane_covers_rebar_yard
+    text: 基础施工阶段的塔吊应覆盖钢筋加工场。
+    score: 0.2
+    entities: [tower_crane, rebar_processing_yard]
+    mandatory: true
+    mode: COMPLEX
+    verification_spec: null
+    source: knowledge/source/rules.txt#1.3.1.2
+    version: sha256:918a99f7f12f4d7b594114d05bcec86f57047eb5bbe6368637c7a06ce5697b93
+    document_id: construction_layout_review_principles
+    applicable_stages: [FOUNDATION]
+
+  - rule_id: foundation_tower_crane_covers_prefabricated_yard
+    text: 基础施工阶段的塔吊应覆盖装配式堆场。
+    score: 0.2
+    entities: [tower_crane, prefabricated_yard]
+    mandatory: true
+    mode: COMPLEX
+    verification_spec: null
+    source: knowledge/source/rules.txt#1.3.1.2
+    version: sha256:918a99f7f12f4d7b594114d05bcec86f57047eb5bbe6368637c7a06ce5697b93
+    document_id: construction_layout_review_principles
+    applicable_stages: [FOUNDATION]
+
+  - rule_id: foundation_site_boundary_exists
+    text: 基础施工阶段平面布置图应包含用地红线范围。
+    score: 0.2
+    entities: [site_boundary]
+    mandatory: true
+    mode: SIMPLE
+    verification_spec: {operator: exists, entity: site_boundary}
+    source: knowledge/source/rules.txt#1.3.3
+    version: sha256:918a99f7f12f4d7b594114d05bcec86f57047eb5bbe6368637c7a06ce5697b93
+    document_id: construction_layout_review_principles
+    applicable_stages: [FOUNDATION]
+
+  - rule_id: foundation_construction_road_exists
+    text: 基础施工阶段平面布置图应包含施工道路。
+    score: 0.2
+    entities: [construction_road]
+    mandatory: true
+    mode: SIMPLE
+    verification_spec: {operator: exists, entity: construction_road}
+    source: knowledge/source/rules.txt#1.3.7
+    version: sha256:918a99f7f12f4d7b594114d05bcec86f57047eb5bbe6368637c7a06ce5697b93
+    document_id: construction_layout_review_principles
+    applicable_stages: [FOUNDATION]
+
+  - rule_id: foundation_site_gate_exists
+    text: 基础施工阶段平面布置图应包含大门。
+    score: 0.2
+    entities: [site_gate]
+    mandatory: true
+    mode: SIMPLE
+    verification_spec: {operator: exists, entity: site_gate}
+    source: knowledge/source/rules.txt#1.3.8
+    version: sha256:918a99f7f12f4d7b594114d05bcec86f57047eb5bbe6368637c7a06ce5697b93
+    document_id: construction_layout_review_principles
+    applicable_stages: [FOUNDATION]
+
+  - rule_id: foundation_site_gate_connects_main_road
+    text: 基础施工阶段的大门应直通主施工道路。
+    score: 0.2
+    entities: [site_gate, construction_road]
+    mandatory: true
+    mode: COMPLEX
+    verification_spec: null
+    source: knowledge/source/rules.txt#1.3.8.2
+    version: sha256:918a99f7f12f4d7b594114d05bcec86f57047eb5bbe6368637c7a06ce5697b93
+    document_id: construction_layout_review_principles
+    applicable_stages: [FOUNDATION]
+
+  - rule_id: common_site_gate_minimum_one
+    text: 施工阶段平面布置图应至少设置一个大门。
+    score: 0.2
+    entities: [site_gate]
+    mandatory: true
+    mode: SIMPLE
+    verification_spec: {operator: count, entity: site_gate, minimum: 1}
+    source: knowledge/source/rules.txt#1.8.3.1
+    version: sha256:918a99f7f12f4d7b594114d05bcec86f57047eb5bbe6368637c7a06ce5697b93
+    document_id: construction_layout_review_principles
+    applicable_stages: [FOUNDATION, MAIN_STRUCTURE, DECORATION, TEMP_WATER, TEMP_ELECTRIC]
+
+  - rule_id: common_road_exists
+    text: 施工阶段平面布置图应包含道路。
+    score: 0.2
+    entities: [road]
+    mandatory: true
+    mode: SIMPLE
+    verification_spec: {operator: exists, entity: road}
+    source: knowledge/source/rules.txt#1.8.5
+    version: sha256:918a99f7f12f4d7b594114d05bcec86f57047eb5bbe6368637c7a06ce5697b93
+    document_id: construction_layout_review_principles
+    applicable_stages: [FOUNDATION, MAIN_STRUCTURE, DECORATION, TEMP_WATER, TEMP_ELECTRIC]
+
+  - rule_id: common_site_office_exists
+    text: 施工阶段平面布置图应包含办公用房。
+    score: 0.2
+    entities: [site_office]
+    mandatory: true
+    mode: SIMPLE
+    verification_spec: {operator: exists, entity: site_office}
+    source: knowledge/source/rules.txt#1.8.6
+    version: sha256:918a99f7f12f4d7b594114d05bcec86f57047eb5bbe6368637c7a06ce5697b93
+    document_id: construction_layout_review_principles
+    applicable_stages: [FOUNDATION, MAIN_STRUCTURE, DECORATION, TEMP_WATER, TEMP_ELECTRIC]
+
+  - rule_id: common_office_avoids_fall_and_crane_radius
+    text: 办公区选址应避开建筑物的坠落半径和塔吊作业半径。
+    score: 0.2
+    entities: [site_office, main_building, tower_crane]
+    mandatory: true
+    mode: COMPLEX
+    verification_spec: null
+    source: knowledge/source/rules.txt#1.8.6.1
+    version: sha256:918a99f7f12f4d7b594114d05bcec86f57047eb5bbe6368637c7a06ce5697b93
+    document_id: construction_layout_review_principles
+    applicable_stages: [FOUNDATION, MAIN_STRUCTURE, DECORATION, TEMP_WATER, TEMP_ELECTRIC]

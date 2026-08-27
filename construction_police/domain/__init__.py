@@ -16,6 +16,8 @@ from construction_police.domain.knowledge import (
     Rule,
     RuleMode,
     RuleSet,
+    VerificationOperator,
+    VerificationSpec,
 )
 from construction_police.domain.scene import (
     BoundingBox,
@@ -48,6 +50,8 @@ __all__ = [
     "RuleMode",
     "RuleResult",
     "RuleSet",
+    "VerificationOperator",
+    "VerificationSpec",
     "SceneCapabilities",
     "SceneContext",
     "SceneElement",
