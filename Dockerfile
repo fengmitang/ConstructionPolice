@@ -10,7 +10,7 @@ USER root
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
-    && python -m pip install --no-cache-dir "pytest==8.4.2" \
+    && python -m pip install --no-cache-dir "pytest==8.4.2" "qdrant-client==1.18.0" \
     && mkdir -p /workspace \
     && chown procurement:procurement /workspace
 
