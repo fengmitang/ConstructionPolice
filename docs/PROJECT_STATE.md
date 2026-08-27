@@ -13,18 +13,21 @@ ConstructionPolice MVP 面向施工平面图：从图纸识别得到标准场景
 - **Task 3.1：CV 契约与施工阶段。** `class_counts` 按真实 category → `{count, items}` 解析；加入五种 `DrawingStage`，由调用方显式提供。
 - **Task 4：DomainTerm 与 Semantic Alignment。** 建立 20 个首批术语及 exact、CV label、alias、embedding、LLM、unresolved 对齐链路，并将稳定 `canonical_id` 写入场景图元。
 - **Task 5：真实 Rule 数据。** 从真实规范整理 12 条原子 Rule，建立可校验、可加载的 MVP RuleSet；SIMPLE Rule 当前仅使用最小 `exists`、`count` verification spec，能力不足的空间关系保持 COMPLEX。
+- **Task 6：Rule Scope 与 Hybrid Rule Retrieval。** 建立确定性 RuleScopeSelector，以及 Qdrant Dense、中文 BM25、RRF、可替换 Reranker 与 Mandatory Rule Injection；必审范围不由语义检索 top-k 决定。
 
 ## 3. 当前稳定架构
 
 ```text
 Image
-→ CV Client
-→ yyh_yolo-compatible raw response
-→ SceneAdapter
-→ SceneContext（保留 raw_label）
+→ CV
+→ SceneContext
 → Semantic Alignment
-→ canonical SceneContext（SceneElement.canonical_class = canonical_id 或空）
+→ RuleScopeSelector
+→ Required Rule Bundle
+→ Audit
 ```
+
+Hybrid Retrieval 作为扩展检索基础设施保留，不参与当前 Required Rule Bundle 的完整性判定；后续主要用于大规模规范中的 supplemental rule discovery，以及 Complex Rule 的规范知识补充与 RAG context retrieval。
 
 FastAPI 独立主链路当前提供 `/health`；上传审查 API、Rule 检索和审查执行尚未接入。原始 CV 契约止于 CV 接入/适配边界，下游只使用 `SceneContext`。
 
@@ -35,6 +38,10 @@ FastAPI 独立主链路当前提供 `/health`；上传审查 API、Rule 检索�
 - `raw_label` 始终保留；`SceneElement.canonical_class` 使用 DomainTerm 的稳定 `canonical_id`，不能可靠对齐时保持 unresolved，不扩造 taxonomy。
 - Semantic Alignment 只判断不同表达是否属于同一标准概念，不承担规则判断、空间关系判断或审查逻辑。
 - Rule 数据必须通过 Pydantic Schema 和 DomainTerm 目录交叉校验；SIMPLE Rule 必须提供受支持的 `verification_spec`，COMPLEX Rule 不强行编译为 DSL。
+- `RuleScopeSelector` 只根据 `SceneContext.stage` 与 `Rule.applicable_stages` 返回当前阶段全部适用 Rule，不读取场景图元、不做 top-k，也不依赖 embedding、BM25 或 LLM。
+- Rule Retrieval 先按 `DrawingStage` 确定性过滤 supplemental 候选，再执行 Dense/BM25；RRF 默认 `k=60`，外部 Dense 或 Reranker 失败时保留可用检索路径。
+- `mandatory` 不定义基础 audit scope；其职责是在 Rule 已进入当前 scope 并参与 supplemental semantic retrieval 时，保证该 Rule 不因未召回而被淘汰，且注入不重复。
+- Dense 正式 backend 使用独立 Qdrant collection `construction_police_rules`；Rule point 使用确定性 ID，payload 保留 `rule_id` 与 `applicable_stages`，索引和 upsert 可重复执行。
 - 所有下游审查能力只依赖标准化 `SceneContext`；缺少 scale、polygon、topology 或作业半径等能力时显式记录，不推测。
 - 最终状态由确定性 Judge 产生；仅 `FAIL` 扣分，`NEED_REVIEW` 不自动扣分，系统或 Tool 错误进入 `ERROR`。
 - 外部 CV 或模型服务离线不阻塞可用 fixture、Oracle Scene 或测试替身完成的下游开发。
@@ -45,18 +52,21 @@ FastAPI 独立主链路当前提供 `/health`；上传审查 API、Rule 检索�
 - 首批 20 个 DomainTerm：`data/terms/domain_terms.yaml`，覆盖塔吊、大门/出入口、施工道路、钢筋加工场、办公用房、卫生间、用地红线、装配式堆场、主楼、洗车池、垂直运输设备等概念。
 - MVP RuleSet：`data/rules/mvp_rules.yaml`，包含 12 条来源可追踪的原子 Rule，其中 7 条 SIMPLE、5 条 COMPLEX；规范原文未提供正式版本号，规则使用源文件 SHA-256 标识当前快照。
 - RuleSet 加载入口：`construction_police.rules.load_rule_set`，同时校验 Rule Schema、rule_id 唯一性和实体 canonical_id 存在性。
+- 必审范围入口：`construction_police.rules.RuleScopeSelector`，输出当前阶段完整 Required Rule Bundle。
+- Rule Retrieval 入口：`construction_police.retrieval.HybridRuleRetriever`；结果保留 dense/sparse rank 与 score、RRF score、可选 rerank score 和 mandatory 注入标记。
+- Docker Compose 提供独立 Qdrant 服务和持久化 volume；Python Dense provider 与 Qdrant backend 解耦，测试可注入确定性 provider/client double。
 - CV fixture：`tests/fixtures/cv/yyh_yolo_detection_response.json`；符合已确认字段层级及 `class_counts` 契约，但目前是构造的 cache-compatible fixture，并非已从上游缓存下载的原始样本。
 - Oracle Scene 数据和 Eval/RAG benchmark 尚未建立；仓库中的采购业务旧数据不属于当前项目资产。
+- 当前 12 条 MVP Rule 都是明确阶段评分项，不能用于证明 Hybrid Retrieval 的召回效果；后续 Retrieval Evaluation 需要包含 supplemental candidates 与相关性标注的独立 benchmark。
 
 ## 6. 当前开发位置
 
-Task 0–Task 5 已完成。下一开发阶段是 **Task 6：Hybrid Rule Retrieval**；尚未开始 RAG、Geometry Tool、LangGraph、Agent 或 Judge 开发。
+Task 0–Task 6 已完成。下一开发阶段是 **Task 7：Deterministic Audit Tools**；尚未开始 Geometry Tool、LangGraph、Agent、Judge 或 Report 开发。
 
 ## 7. 后续开发顺序
 
 ```text
-Task 6 Hybrid Rule Retrieval
-→ Task 7 Deterministic Audit Tools
+Task 7 Deterministic Audit Tools
 → Task 8 Audit Workflow
 ```
 ## 8. 外部依赖状态

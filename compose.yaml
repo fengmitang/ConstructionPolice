@@ -22,5 +22,23 @@ services:
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUNBUFFERED: "1"
       TZ: Asia/Shanghai
+      QDRANT_URL: http://qdrant:6333
+    depends_on:
+      - qdrant
     labels:
       com.construction-police.stage: "development"
+
+  qdrant:
+    image: qdrant/qdrant:v1.19.0
+    container_name: construction-police-qdrant
+    hostname: qdrant
+    restart: unless-stopped
+    expose:
+      - "6333"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    labels:
+      com.construction-police.stage: "development"
+
+volumes:
+  qdrant_storage:
