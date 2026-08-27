@@ -42,7 +42,7 @@ FastAPI 独立主链路当前提供 `/health`；上传审查 API、Rule 检索�
 ## 5. 当前数据资产
 
 - 真实规范原文：`knowledge/source/rules.txt`。
-- 首批 20 个 DomainTerm：`data/terms/domain_terms.yaml`。
+- 首批 20 个 DomainTerm：`data/terms/domain_terms.yaml`，覆盖塔吊、大门/出入口、施工道路、钢筋加工场、办公用房、卫生间、用地红线、装配式堆场、主楼、洗车池、垂直运输设备等概念。
 - MVP RuleSet：`data/rules/mvp_rules.yaml`，包含 12 条来源可追踪的原子 Rule，其中 7 条 SIMPLE、5 条 COMPLEX；规范原文未提供正式版本号，规则使用源文件 SHA-256 标识当前快照。
 - RuleSet 加载入口：`construction_police.rules.load_rule_set`，同时校验 Rule Schema、rule_id 唯一性和实体 canonical_id 存在性。
 - CV fixture：`tests/fixtures/cv/yyh_yolo_detection_response.json`；符合已确认字段层级及 `class_counts` 契约，但目前是构造的 cache-compatible fixture，并非已从上游缓存下载的原始样本。
@@ -59,7 +59,6 @@ Task 6 Hybrid Rule Retrieval
 → Task 7 Deterministic Audit Tools
 → Task 8 Audit Workflow
 ```
-
 ## 8. 外部依赖状态
 
 - 实验室 CAD Parser `http://10.201.140.243:8080/api/detection/detect` 当前不可稳定访问，最近容器内验证为连接被拒绝。
