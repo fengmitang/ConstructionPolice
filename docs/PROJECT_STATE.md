@@ -1,0 +1,73 @@
+# ConstructionPolice Current State
+
+## 1. 当前目标
+
+ConstructionPolice MVP 面向施工平面图：从图纸识别得到标准场景，检索并执行真实规范规则，以确定性证据、判定和计分输出可追溯的 `PASS / FAIL / NEED_REVIEW / ERROR` 审查报告。
+
+## 2. 已完成阶段
+
+- **Task 0：独立应用基线。** 建立 `construction_police/` 正式主包、FastAPI 入口、配置、结构化日志、Trace ID、统一异常处理和 `/health`。
+- **Task 1：核心领域契约。** 建立 Drawing、Scene、规范文档、Rule/RuleSet、DomainTerm/SemanticMapping、审查任务与运行、AuditPlan、Evidence、RuleResult、AuditState 等 MVP Schema。
+- **Task 2：CV Client。** 支持配置化 CAD Parser URL/timeout、multipart 图片上传、响应解析及连接、超时、响应异常边界。
+- **Task 3：Scene Adapter。** 将 CV detection 转为稳定 `SceneContext`，生成图元 ID，保留原始标签与必要属性，并校验 bbox 和响应。
+- **Task 3.1：CV 契约与施工阶段。** `class_counts` 按真实 category → `{count, items}` 解析；加入五种 `DrawingStage`，由调用方显式提供。
+- **Task 4：DomainTerm 与 Semantic Alignment。** 建立 20 个首批术语及 exact、CV label、alias、embedding、LLM、unresolved 对齐链路，并将稳定 `canonical_id` 写入场景图元。
+
+## 3. 当前稳定架构
+
+```text
+Image
+→ CV Client
+→ yyh_yolo-compatible raw response
+→ SceneAdapter
+→ SceneContext（保留 raw_label）
+→ Semantic Alignment
+→ canonical SceneContext（SceneElement.canonical_class = canonical_id 或空）
+```
+
+FastAPI 独立主链路当前提供 `/health`；上传审查 API、Rule 检索和审查执行尚未接入。原始 CV 契约止于 CV 接入/适配边界，下游只使用 `SceneContext`。
+
+## 4. 已确认的重要领域决策
+
+- `DrawingStage` 固定支持 `FOUNDATION`、`MAIN_STRUCTURE`、`DECORATION`、`TEMP_WATER`、`TEMP_ELECTRIC`；MVP 不自动识别阶段。
+- `SceneContext.stage` 必填；`Rule.applicable_stages` 至少包含一个阶段且不得重复。
+- `raw_label` 始终保留；`SceneElement.canonical_class` 使用 DomainTerm 的稳定 `canonical_id`，不能可靠对齐时保持 unresolved，不扩造 taxonomy。
+- Semantic Alignment 只判断不同表达是否属于同一标准概念，不承担规则判断、空间关系判断或审查逻辑。
+- 所有下游审查能力只依赖标准化 `SceneContext`；缺少 scale、polygon、topology 等能力时显式记录，不推测。
+- 最终状态由确定性 Judge 产生；仅 `FAIL` 扣分，`NEED_REVIEW` 不自动扣分，系统或 Tool 错误进入 `ERROR`。
+- 外部 CV 或模型服务离线不阻塞可用 fixture、Oracle Scene 或测试替身完成的下游开发。
+
+## 5. 当前数据资产
+
+- 真实规范原文：`knowledge/source/rules.txt`。
+- 首批 20 个 DomainTerm：`data/terms/domain_terms.yaml`，覆盖塔吊、大门/出入口、施工道路、钢筋加工场、办公用房、卫生间、用地红线、装配式堆场、主楼、洗车池、垂直运输设备等概念。
+- CV fixture：`tests/fixtures/cv/yyh_yolo_detection_response.json`；符合已确认字段层级及 `class_counts` 契约，但目前是构造的 cache-compatible fixture，并非已从上游缓存下载的原始样本。
+- ConstructionPolice 专用 Rule/RuleSet 数据、Oracle Scene 数据和 Eval/RAG benchmark 尚未建立；仓库中的采购业务旧数据不属于当前项目资产。
+
+## 6. 当前开发位置
+
+Task 0–Task 4 已验收并进入稳定 `main`，目前没有后续功能阶段在开发。下一开发阶段是 **Task 5：基于 `knowledge/source/` 中真实规范整理第一批原子 Rule / RuleSet**。
+
+## 7. 后续开发顺序
+
+```text
+Task 5 真实 Rule 数据
+→ Task 6 Hybrid Rule Retrieval
+→ Task 7 Deterministic Audit Tools
+→ Task 8 Audit Workflow
+```
+
+Task 5 应先从真实规范选择约 5–10 条代表性原子规则，明确适用阶段、实体、分值、SIMPLE/COMPLEX、所需能力与证据，再反推检索、Tool 和测试；不得提前进入 RAG、Tool 或 Agent 实现。
+
+## 8. 外部依赖状态
+
+- 实验室 CAD Parser `http://10.201.140.243:8080/api/detection/detect` 当前不可稳定访问，最近容器内验证为连接被拒绝。
+- `yyh_yolo` GitHub 源码及 `backend/cache` 曾因网络问题无法取得；恢复可访问后，应以代表性真实缓存核验或替换现有 CV fixture，重点确认 bbox 与 color 编码。
+- Embedding 与 LLM 均为可选外部能力；不可用时 exact/CV label/alias 仍可运行，测试可注入替身。
+
+## 9. 相关文档
+
+- 开发基线：`docs/CAD-Police_MVP_V0.1_开发实施基线_精简版.md`
+- 未决事项：`docs/OPEN_QUESTIONS.md`
+- 旧实现参考：`docs/LEGACY_REUSE_MAP.md`
+- 长期开发规则：`AGENTS.md`
