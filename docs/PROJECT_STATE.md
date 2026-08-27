@@ -12,6 +12,7 @@ ConstructionPolice MVP 面向施工平面图：从图纸识别得到标准场景
 - **Task 3：Scene Adapter。** 将 CV detection 转为稳定 `SceneContext`，生成图元 ID，保留原始标签与必要属性，并校验 bbox 和响应。
 - **Task 3.1：CV 契约与施工阶段。** `class_counts` 按真实 category → `{count, items}` 解析；加入五种 `DrawingStage`，由调用方显式提供。
 - **Task 4：DomainTerm 与 Semantic Alignment。** 建立 20 个首批术语及 exact、CV label、alias、embedding、LLM、unresolved 对齐链路，并将稳定 `canonical_id` 写入场景图元。
+- **Task 5：真实 Rule 数据。** 从真实规范整理 12 条原子 Rule，建立可校验、可加载的 MVP RuleSet；SIMPLE Rule 当前仅使用最小 `exists`、`count` verification spec，能力不足的空间关系保持 COMPLEX。
 
 ## 3. 当前稳定架构
 
@@ -33,7 +34,8 @@ FastAPI 独立主链路当前提供 `/health`；上传审查 API、Rule 检索�
 - `SceneContext.stage` 必填；`Rule.applicable_stages` 至少包含一个阶段且不得重复。
 - `raw_label` 始终保留；`SceneElement.canonical_class` 使用 DomainTerm 的稳定 `canonical_id`，不能可靠对齐时保持 unresolved，不扩造 taxonomy。
 - Semantic Alignment 只判断不同表达是否属于同一标准概念，不承担规则判断、空间关系判断或审查逻辑。
-- 所有下游审查能力只依赖标准化 `SceneContext`；缺少 scale、polygon、topology 等能力时显式记录，不推测。
+- Rule 数据必须通过 Pydantic Schema 和 DomainTerm 目录交叉校验；SIMPLE Rule 必须提供受支持的 `verification_spec`，COMPLEX Rule 不强行编译为 DSL。
+- 所有下游审查能力只依赖标准化 `SceneContext`；缺少 scale、polygon、topology 或作业半径等能力时显式记录，不推测。
 - 最终状态由确定性 Judge 产生；仅 `FAIL` 扣分，`NEED_REVIEW` 不自动扣分，系统或 Tool 错误进入 `ERROR`。
 - 外部 CV 或模型服务离线不阻塞可用 fixture、Oracle Scene 或测试替身完成的下游开发。
 
@@ -41,24 +43,22 @@ FastAPI 独立主链路当前提供 `/health`；上传审查 API、Rule 检索�
 
 - 真实规范原文：`knowledge/source/rules.txt`。
 - 首批 20 个 DomainTerm：`data/terms/domain_terms.yaml`，覆盖塔吊、大门/出入口、施工道路、钢筋加工场、办公用房、卫生间、用地红线、装配式堆场、主楼、洗车池、垂直运输设备等概念。
+- MVP RuleSet：`data/rules/mvp_rules.yaml`，包含 12 条来源可追踪的原子 Rule，其中 7 条 SIMPLE、5 条 COMPLEX；规范原文未提供正式版本号，规则使用源文件 SHA-256 标识当前快照。
+- RuleSet 加载入口：`construction_police.rules.load_rule_set`，同时校验 Rule Schema、rule_id 唯一性和实体 canonical_id 存在性。
 - CV fixture：`tests/fixtures/cv/yyh_yolo_detection_response.json`；符合已确认字段层级及 `class_counts` 契约，但目前是构造的 cache-compatible fixture，并非已从上游缓存下载的原始样本。
-- ConstructionPolice 专用 Rule/RuleSet 数据、Oracle Scene 数据和 Eval/RAG benchmark 尚未建立；仓库中的采购业务旧数据不属于当前项目资产。
+- Oracle Scene 数据和 Eval/RAG benchmark 尚未建立；仓库中的采购业务旧数据不属于当前项目资产。
 
 ## 6. 当前开发位置
 
-Task 0–Task 4 已验收并进入稳定 `main`，目前没有后续功能阶段在开发。下一开发阶段是 **Task 5：基于 `knowledge/source/` 中真实规范整理第一批原子 Rule / RuleSet**。
+Task 0–Task 5 已完成。下一开发阶段是 **Task 6：Hybrid Rule Retrieval**；尚未开始 RAG、Geometry Tool、LangGraph、Agent 或 Judge 开发。
 
 ## 7. 后续开发顺序
 
 ```text
-Task 5 真实 Rule 数据
-→ Task 6 Hybrid Rule Retrieval
+Task 6 Hybrid Rule Retrieval
 → Task 7 Deterministic Audit Tools
 → Task 8 Audit Workflow
 ```
-
-Task 5 应先从真实规范选择约 5–10 条代表性原子规则，明确适用阶段、实体、分值、SIMPLE/COMPLEX、所需能力与证据，再反推检索、Tool 和测试；不得提前进入 RAG、Tool 或 Agent 实现。
-
 ## 8. 外部依赖状态
 
 - 实验室 CAD Parser `http://10.201.140.243:8080/api/detection/detect` 当前不可稳定访问，最近容器内验证为连接被拒绝。

@@ -15,3 +15,8 @@
 - `施工电梯` 是一种可能的垂直运输设备，但当前不直接作为 `vertical_transport_equipment` alias，避免丢失设备子类型。
 - `办公区` 是区域概念，当前不作为 `site_office`（办公用房）alias。
 - `厕所`、`卫生间` 与 `临时卫生间` 当前统一到较宽的 `toilet` 概念；临时性要求应由后续 Rule 表达，不由 Semantic Alignment 判断。
+
+## Rule source ambiguities
+
+- `knowledge/source/rules.txt` 第 1.5 节将材料堆场写为“包含要素 0.2 分，共 1.15 分”，但列出的五类单独堆放区各 0.15 分，已列原子项合计为 0.95 分，少于 1.15 分。Task 5 首批 Rule 未纳入该组；扩展装饰装修阶段规则前需确认是否遗漏一个 0.2 分子项或某处分值有误。
+- 第 1.8.6 节的父项为“办公用房”，细化要求使用“办公区选址”。首批半径避让 Rule 暂沿用父项对应的稳定 `site_office`，并保持 COMPLEX；后续准备几何执行数据前需确认“办公区”是否需要独立区域类 canonical term。
