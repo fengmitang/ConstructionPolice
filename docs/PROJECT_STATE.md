@@ -2,7 +2,26 @@
 
 ## 1. 当前目标
 
-ConstructionPolice MVP 面向施工平面图：从图纸识别得到标准场景，检索并执行真实规范规则，以确定性证据、判定和计分输出可追溯的 `PASS / FAIL / NEED_REVIEW / ERROR` 审查报告。
+ConstructionPolice MVP 面向施工平面图：从图纸识别得到标准 `SceneContext`，按 `DrawingStage` 确定 Required Rule Bundle，由统一 AuditAgent 针对每条实际需要审查的自然语言 Rule 动态规划并调用确定性 Tool 取证，再由 Deterministic Judge、Scorer、Audit Trace 和 Report 形成可追溯审查结果。
+
+正式目标主链路：
+
+```text
+Image
+→ CV
+→ SceneContext
+→ Semantic Alignment
+→ RuleScopeSelector
+→ Required Rule Bundle
+→ Applicability / Dependency Check
+→ AuditAgent
+→ Deterministic Tools
+→ Evidence
+→ Deterministic Judge
+→ Scorer
+→ Audit Trace
+→ Report
+```
 
 ## 2. 已完成阶段
 
@@ -12,73 +31,115 @@ ConstructionPolice MVP 面向施工平面图：从图纸识别得到标准场景
 - **Task 3：Scene Adapter。** 将 CV detection 转为稳定 `SceneContext`，生成图元 ID，保留原始标签与必要属性，并校验 bbox 和响应。
 - **Task 3.1：CV 契约与施工阶段。** `class_counts` 按真实 category → `{count, items}` 解析；加入五种 `DrawingStage`，由调用方显式提供。
 - **Task 4：DomainTerm 与 Semantic Alignment。** 建立 20 个首批术语及 exact、CV label、alias、embedding、LLM、unresolved 对齐链路，并将稳定 `canonical_id` 写入场景图元。
-- **Task 5：真实 Rule 数据。** 从真实规范整理 12 条原子 Rule，建立可校验、可加载的 MVP RuleSet；SIMPLE Rule 当前仅使用最小 `exists`、`count` verification spec，能力不足的空间关系保持 COMPLEX。
-- **Task 6：Rule Scope 与 Hybrid Rule Retrieval。** 建立确定性 RuleScopeSelector，以及 Qdrant Dense、中文 BM25、RRF、可替换 Reranker 与 Mandatory Rule Injection；必审范围不由语义检索 top-k 决定。
-- **Task 7：Deterministic Audit Tools。** 建立由 verification spec 驱动的统一确定性执行器，支持按 canonical class 执行 `exists` 与 `count + minimum`，输出包含观察数量、验证条件、命中图元和可验证性的 Evidence。
+- **Task 5：真实 Rule 数据。** 从真实规范整理 12 条原子 Rule，建立可校验、可加载的 MVP RuleSet。
+- **Task 6：Rule Scope 与 Hybrid Rule Retrieval。** 建立确定性 `RuleScopeSelector`，以及 Qdrant Dense、中文 BM25、RRF、可替换 Reranker 与 Mandatory Rule Injection；必审范围不由语义检索 top-k 决定。
+- **Task 7：当前确定性审查能力。** 建立按 canonical class 查找元素、统计数量和判断存在性的确定性能力。
+- **Task 8：Audit Workflow。** 使用 LangGraph 串联确定性 Rule Scope、逐规则遍历和 AuditState 聚合。
+- **Task 8.1：Audit Architecture Realignment。** Rule 正式契约移除执行预分类和人工执行规格；12 条 Rule 数据同步迁移；AuditWorkflow 统一为 `select_scope → select_rule → advance`，所有 Required Rules 按顺序经过同一路径；exists/count 能力保留为与 Rule 无关的确定性辅助函数。
 
-## 3. 当前稳定架构
+## 3. 当前代码状态
+
+当前分支 `feature/task-8-audit-workflow` 已完成 Task 8.1。现有最小工作流为：
 
 ```text
-Image
-→ CV
-→ SceneContext
-→ Semantic Alignment
+SceneContext
 → RuleScopeSelector
 → Required Rule Bundle
-→ Deterministic Audit Tools
-→ Evidence
-→ Audit
+→ select Rule
+→ advance
+→ next Rule / end
+→ AuditState
 ```
 
-Hybrid Retrieval 作为扩展检索基础设施保留，不参与当前 Required Rule Bundle 的完整性判定；后续主要用于大规模规范中的 supplemental rule discovery，以及 Complex Rule 的规范知识补充与 RAG context retrieval。
+本阶段只完成 Required Rules 的统一遍历，不执行规则审查，也不生成 Evidence 或 RuleResult。Task 9 将在该统一路径上建设 Tool 层。
 
-FastAPI 独立主链路当前提供 `/health`；上传审查 API、Rule 检索和审查执行尚未接入。原始 CV 契约止于 CV 接入/适配边界，下游只使用 `SceneContext`。
+## 4. 已确认的正式架构决策
 
-## 4. 已确认的重要领域决策
-
+- Rule 保留自然语言规范语义作为主要审查契约。
+- Rule 不预先划分不同审查执行路径；领域元数据用于检索、校验、调试和上下文裁剪，不替代自然语言理解。
 - `DrawingStage` 固定支持 `FOUNDATION`、`MAIN_STRUCTURE`、`DECORATION`、`TEMP_WATER`、`TEMP_ELECTRIC`；MVP 不自动识别阶段。
-- `SceneContext.stage` 必填；`Rule.applicable_stages` 至少包含一个阶段且不得重复。
-- `raw_label` 始终保留；`SceneElement.canonical_class` 使用 DomainTerm 的稳定 `canonical_id`，不能可靠对齐时保持 unresolved，不扩造 taxonomy。
-- Semantic Alignment 只判断不同表达是否属于同一标准概念，不承担规则判断、空间关系判断或审查逻辑。
-- Rule 数据必须通过 Pydantic Schema 和 DomainTerm 目录交叉校验；SIMPLE Rule 必须提供受支持的 `verification_spec`，COMPLEX Rule 不强行编译为 DSL。
-- `RuleScopeSelector` 只根据 `SceneContext.stage` 与 `Rule.applicable_stages` 返回当前阶段全部适用 Rule，不读取场景图元、不做 top-k，也不依赖 embedding、BM25 或 LLM。
-- Rule Retrieval 先按 `DrawingStage` 确定性过滤 supplemental 候选，再执行 Dense/BM25；RRF 默认 `k=60`，外部 Dense 或 Reranker 失败时保留可用检索路径。
-- `mandatory` 不定义基础 audit scope；其职责是在 Rule 已进入当前 scope 并参与 supplemental semantic retrieval 时，保证该 Rule 不因未召回而被淘汰，且注入不重复。
-- Dense 正式 backend 使用独立 Qdrant collection `construction_police_rules`；Rule point 使用确定性 ID，payload 保留 `rule_id` 与 `applicable_stages`，索引和 upsert 可重复执行。
-- 所有下游审查能力只依赖标准化 `SceneContext`；缺少 scale、polygon、topology 或作业半径等能力时显式记录，不推测。
-- 最终状态由确定性 Judge 产生；仅 `FAIL` 扣分，`NEED_REVIEW` 不自动扣分，系统或 Tool 错误进入 `ERROR`。
-- 外部 CV 或模型服务离线不阻塞可用 fixture、Oracle Scene 或测试替身完成的下游开发。
+- `SceneContext.stage` 必填；`Rule.applicable_stages` 确定当前阶段范围。
+- `raw_label` 始终保留；`SceneElement.canonical_class` 使用 DomainTerm 的稳定 `canonical_id`，不能可靠对齐时保持 unresolved。
+- Semantic Alignment 只处理概念对应，不承担 Rule 判断、空间关系判断或审查范围选择。
+- `RuleScopeSelector` 根据确定性范围逻辑产生当前阶段完整 Required Rule Bundle，不读取场景图元、不做 top-k，也不依赖 embedding、BM25 或 LLM。
+- Required Rule Bundle 内执行 Applicability / Dependency Check，区分当前规则是否适用、前置对象或条件是否成立，避免派生规则重复扣分。
+- AuditAgent 针对每条实际需要审查的 Rule，根据 Rule 自然语言、相关 `SceneContext`、Semantic Alignment、Scene capabilities 和可用 Tool schema 动态生成 AuditPlan 并调用 Tool。
+- 每条 Rule 使用隔离的短期 Agent 上下文；不建立长期对话 Memory，不把完整历史 Trace 反复输入模型。
+- Tool 只负责确定性事实计算和数据查询，包括元素查找、数量、距离、区域、覆盖、连接等，不产生最终状态或扣分。
+- Evidence 是结构化、可复核的 Tool Observation，不能由 LLM 自由编造。
+- 缺少 scale、polygon、topology、作业半径或其他必要能力时不推测，进入 `NEED_REVIEW` 或相应不可审状态。
+- Deterministic Judge 根据 Rule、Applicability / Dependency、AuditPlan、Evidence、能力缺失和执行错误产生最终结果。
+- 对外明确区分 `PASS / FAIL / NEED_REVIEW / ERROR`；设计内部保留 `NOT_APPLICABLE / BLOCKED` 等语义，具体对外映射在实现阶段确定。
+- Scorer 只根据 Judge 结果与 `Rule.score` 确定性计分；仅确认的 `FAIL` 扣分，`NEED_REVIEW` 和 `ERROR` 不自动作为违规扣分。
+- Audit Trace 是正式核心数据，结构化记录 Rule、Applicability / Dependency、AuditPlan、Tool Calls、Evidence、Judge Result、Score Result 和错误信息。
+- Raw Audit Trace 持久保存或结构化保留；报告从结构化结果和 Trace 后处理生成，LLM Summary 不是判定依据。
+- Hybrid Retrieval 不决定 Required Rule Bundle；其主要职责是后续大规模规范的 supplemental rule discovery 和 AuditAgent 所需规范上下文检索。
+- supplemental retrieval 先按 `DrawingStage` 等确定性元数据过滤；`mandatory` 不定义基础 audit scope。
+- 所有下游审查能力只依赖标准化 `SceneContext`，不重新耦合原始 CV 返回格式。
+- 外部 CV、Embedding、Reranker 或 LLM 离线不阻塞可由 fixture、Oracle Scene 或测试替身完成的开发和验证。
 
-## 5. 当前数据资产
+## 5. 继续保留的现有能力
+
+- CV Client 与异常边界。
+- Scene Adapter 和稳定 `SceneContext`。
+- `DrawingStage`。
+- DomainTerm、Semantic Alignment 和 unresolved 语义。
+- RuleSet、12 条真实规范 Rule 的文本、score、source、version、stage、entities 等有效数据。
+- `RuleScopeSelector` 和完整 Required Rule Bundle 语义。
+- Hybrid Retrieval 基础设施：Qdrant、BM25、RRF、Reranker、Mandatory Rule Injection 及 provider 降级边界。
+- Docker、Docker Compose、FastAPI 基线和 Qdrant 服务。
+- AuditPlan、Evidence、RuleResult、AuditState 等领域模型中仍适合目标架构的部分。
+- 当前 exists / count 的确定性元素查找、计数和存在性判断能力。
+- 现有测试、fixture 与可注入 provider/client double 中仍符合新职责边界的部分。
+
+以上能力在后续任务中按目标契约迁移或复用，不作为独立快速路径保留。
+
+## 6. 当前数据资产
 
 - 真实规范原文：`knowledge/source/rules.txt`。
 - 首批 20 个 DomainTerm：`data/terms/domain_terms.yaml`，覆盖塔吊、大门/出入口、施工道路、钢筋加工场、办公用房、卫生间、用地红线、装配式堆场、主楼、洗车池、垂直运输设备等概念。
-- MVP RuleSet：`data/rules/mvp_rules.yaml`，包含 12 条来源可追踪的原子 Rule，其中 7 条 SIMPLE、5 条 COMPLEX；规范原文未提供正式版本号，规则使用源文件 SHA-256 标识当前快照。
-- RuleSet 加载入口：`construction_police.rules.load_rule_set`，同时校验 Rule Schema、rule_id 唯一性和实体 canonical_id 存在性。
+- MVP RuleSet：`data/rules/mvp_rules.yaml`，包含 12 条来源可追踪的原子 Rule；规范原文未提供正式版本号，规则使用源文件 SHA-256 标识当前快照。
+- RuleSet 加载入口：`construction_police.rules.load_rule_set`，当前同时校验 Rule Schema、rule_id 唯一性和实体 canonical_id 存在性。
 - 必审范围入口：`construction_police.rules.RuleScopeSelector`，输出当前阶段完整 Required Rule Bundle。
-- SIMPLE Rule 执行入口：`construction_police.audit.DeterministicRuleExecutor`；当前支持 `exists`、`count + minimum`，只产出事实与验证结果，不负责判定扣分或汇总计分。
-- Rule Retrieval 入口：`construction_police.retrieval.HybridRuleRetriever`；结果保留 dense/sparse rank 与 score、RRF score、可选 rerank score 和 mandatory 注入标记。
+- 当前确定性辅助入口：`construction_police.audit.find_elements`、`count_elements`、`element_exists`；只读取 `SceneContext`，不依赖 Rule 执行契约。
+- 当前工作流入口：`construction_police.workflow.AuditWorkflow`，按 RuleSet 顺序遍历当前阶段全部 Required Rules，只记录 scope selection 和 rule selection 事件。
+- Rule Retrieval 入口：`construction_police.retrieval.HybridRuleRetriever`，结果保留 dense/sparse rank 与 score、RRF score、可选 rerank score 和 mandatory 注入标记。
 - Docker Compose 提供独立 Qdrant 服务和持久化 volume；Python Dense provider 与 Qdrant backend 解耦，测试可注入确定性 provider/client double。
-- CV fixture：`tests/fixtures/cv/yyh_yolo_detection_response.json`；符合已确认字段层级及 `class_counts` 契约，但目前是构造的 cache-compatible fixture，并非已从上游缓存下载的原始样本。
+- CV fixture：`tests/fixtures/cv/yyh_yolo_detection_response.json`；符合已确认字段层级及 `class_counts` 契约，但目前是构造的 cache-compatible fixture，并非上游缓存原始样本。
 - Oracle Scene 数据和 Eval/RAG benchmark 尚未建立；仓库中的采购业务旧数据不属于当前项目资产。
-- 当前 12 条 MVP Rule 都是明确阶段评分项，不能用于证明 Hybrid Retrieval 的召回效果；后续 Retrieval Evaluation 需要包含 supplemental candidates 与相关性标注的独立 benchmark。
+- 当前 12 条 MVP Rule 都是明确阶段评分项，不能用于证明 supplemental Hybrid Retrieval 的召回效果；后续 Retrieval Evaluation 需要独立候选集与相关性标注。
 
-## 6. 当前开发位置
+## 7. 当前开发位置
 
-Task 0–Task 7 已完成。下一开发阶段是 **Task 8：Audit Workflow**；尚未开始 Geometry Tool、LangGraph、Agent、Judge、Scorer 或 Report 开发。
+Task 0–Task 8.1 已完成。下一阶段是 **Task 9：Unified Audit Tools**。尚未实现统一 Tool schema/registry/invoke、AuditAgent 动态审查循环、Applicability / Dependency、Deterministic Judge、Scorer、正式 Audit Trace 或 Report。
 
-## 7. 后续开发顺序
+## 8. 后续开发顺序
 
 ```text
-Task 8 Audit Workflow
+Task 9    Unified Audit Tools
+Task 10   AuditAgent + Dynamic Audit Loop
+Task 11   Applicability / Dependency + Deterministic Judge
+Task 12   Audit Trace
+Task 13   Scorer + Report
+Task 14   E2E Evaluation
 ```
-## 8. 外部依赖状态
+
+阶段边界：
+
+- Task 9 统一 Tool 层并复用 exists / count。
+- Task 10 建立单一 AuditAgent 的计划—调用—观察循环和 Rule 级上下文隔离。
+- Task 11 加入适用性、依赖阻断、确定性判定及重复扣分防护。
+- Task 12 将 Raw Audit Trace 作为正式数据结构化保留。
+- Task 13 完成确定性计分与结构化报告后处理。
+- Task 14 接通全链路并建立 Oracle Scene、状态、错误、Trace 和 supplemental retrieval 评测。
+
+## 9. 外部依赖状态
 
 - 实验室 CAD Parser `http://10.201.140.243:8080/api/detection/detect` 当前不可稳定访问，最近容器内验证为连接被拒绝。
 - `yyh_yolo` GitHub 源码及 `backend/cache` 曾因网络问题无法取得；恢复可访问后，应以代表性真实缓存核验或替换现有 CV fixture，重点确认 bbox 与 color 编码。
-- Embedding 与 LLM 均为可选外部能力；不可用时 exact/CV label/alias 仍可运行，测试可注入替身。
+- Embedding、Reranker 与 LLM 均为可选外部能力；不可用时可运行确定性路径和测试替身，但完整 AuditAgent E2E 需要后续确定正式模型服务。
 
-## 9. 相关文档
+## 10. 相关文档
 
 - 开发基线：`docs/CAD-Police_MVP_V0.1_开发实施基线_精简版.md`
 - 未决事项：`docs/OPEN_QUESTIONS.md`

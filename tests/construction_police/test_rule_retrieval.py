@@ -5,7 +5,6 @@ from construction_police.core.config import Settings
 from construction_police.domain import (
     DrawingStage,
     Rule,
-    RuleMode,
     RuleSet,
     SceneContext,
     SceneElement,
@@ -126,8 +125,6 @@ def make_rule(
         score=0.2,
         entities=[entity],
         mandatory=mandatory,
-        mode=RuleMode.SIMPLE,
-        verification_spec={"operator": "exists", "entity": entity},
         source="test",
         version="test",
         applicable_stages=[stage],

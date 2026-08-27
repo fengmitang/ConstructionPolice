@@ -107,6 +107,7 @@ class AuditRun(DomainModel):
 class AuditState(DomainModel):
     scene: SceneContext
     rules: list[Rule] = Field(default_factory=list)
+    rule_cursor: int = Field(default=0, ge=0)
     alignments: list[SemanticMapping] = Field(default_factory=list)
     current_rule: Rule | None = None
     audit_plan: AuditPlan | None = None

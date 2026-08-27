@@ -14,10 +14,7 @@ from construction_police.domain.audit import (
 from construction_police.domain.knowledge import (
     RegulationDocument,
     Rule,
-    RuleMode,
     RuleSet,
-    VerificationOperator,
-    VerificationSpec,
 )
 from construction_police.domain.scene import (
     BoundingBox,
@@ -47,11 +44,8 @@ __all__ = [
     "ReviewerDecision",
     "ReviewStatus",
     "Rule",
-    "RuleMode",
     "RuleResult",
     "RuleSet",
-    "VerificationOperator",
-    "VerificationSpec",
     "SceneCapabilities",
     "SceneContext",
     "SceneElement",
