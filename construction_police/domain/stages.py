@@ -1,0 +1,9 @@
+from enum import StrEnum
+
+
+class DrawingStage(StrEnum):
+    FOUNDATION = "FOUNDATION"
+    MAIN_STRUCTURE = "MAIN_STRUCTURE"
+    DECORATION = "DECORATION"
+    TEMP_WATER = "TEMP_WATER"
+    TEMP_ELECTRIC = "TEMP_ELECTRIC"

@@ -18,6 +18,12 @@ class Settings(BaseSettings):
         gt=0,
         validation_alias="CAD_PARSER_TIMEOUT",
     )
+    alignment_threshold: float = Field(
+        default=0.8,
+        ge=0,
+        le=1,
+        validation_alias="ALIGNMENT_THRESHOLD",
+    )
 
     model_config = SettingsConfigDict(
         env_file=".env",

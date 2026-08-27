@@ -19,9 +19,16 @@ class CVDetectionData(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     detections: list[CVDetection] = Field(default_factory=list)
-    class_counts: dict[str, int] = Field(default_factory=dict)
+    class_counts: dict[str, "CVClassCountGroup"] = Field(default_factory=dict)
     detected_image: str | None = None
     message: str | None = None
+
+
+class CVClassCountGroup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    count: int = Field(ge=0)
+    items: list[str] = Field(default_factory=list)
 
 
 class CVResponse(BaseModel):

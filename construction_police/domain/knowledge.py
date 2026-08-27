@@ -3,6 +3,7 @@ from enum import StrEnum
 from pydantic import Field, JsonValue, model_validator
 
 from construction_police.domain.common import DomainModel, Identifier, NonEmptyText
+from construction_police.domain.stages import DrawingStage
 
 
 class RuleMode(StrEnum):
@@ -29,6 +30,13 @@ class Rule(DomainModel):
     source: NonEmptyText
     version: NonEmptyText
     document_id: Identifier | None = None
+    applicable_stages: list[DrawingStage] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_unique_stages(self) -> "Rule":
+        if len(self.applicable_stages) != len(set(self.applicable_stages)):
+            raise ValueError("applicable stages must be unique")
+        return self
 
 
 class RuleSet(DomainModel):

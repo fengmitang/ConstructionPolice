@@ -45,7 +45,9 @@ def test_detect_image_posts_file_and_parses_real_shape_fixture() -> None:
     assert response.success is True
     assert response.data is not None
     assert response.data.detections[0].class_name == "大门"
-    assert response.data.class_counts == {"大门": 1, "施工道路": 1}
+    assert response.data.class_counts["基础设施"].count == 1
+    assert response.data.class_counts["基础设施"].items == ["大门"]
+    assert response.data.class_counts["道路"].items == ["施工道路"]
     assert response.data.detected_image is None
 
 

@@ -1,0 +1,82 @@
+version: v0.1
+terms:
+  - canonical_id: tower_crane
+    canonical_name: 塔吊
+    aliases: [塔式起重机]
+    cv_labels: [塔吊]
+  - canonical_id: site_gate
+    canonical_name: 施工现场出入口
+    aliases: [出入口, 工地出入口, 场地大门, 施工大门]
+    cv_labels: [大门]
+  - canonical_id: construction_road
+    canonical_name: 施工道路
+    aliases: [主施工道路, 场内施工道路]
+    cv_labels: [施工道路]
+  - canonical_id: road
+    canonical_name: 道路
+    aliases: []
+    cv_labels: [道路]
+  - canonical_id: rebar_processing_yard
+    canonical_name: 钢筋加工场
+    aliases: [钢筋加工区]
+    cv_labels: [钢筋加工场]
+  - canonical_id: site_office
+    canonical_name: 办公用房
+    aliases: [现场办公室]
+    cv_labels: [办公室, 办公用房]
+  - canonical_id: toilet
+    canonical_name: 卫生间
+    aliases: [厕所, 临时卫生间]
+    cv_labels: [厕所, 卫生间]
+  - canonical_id: site_boundary
+    canonical_name: 用地红线
+    aliases: [用地红线范围]
+    cv_labels: [红线]
+  - canonical_id: prefabricated_yard
+    canonical_name: 装配式堆场
+    aliases: [装配式构件堆场]
+    cv_labels: [装配式堆场]
+  - canonical_id: main_building
+    canonical_name: 主楼
+    aliases: []
+    cv_labels: [主楼]
+  - canonical_id: wheel_wash
+    canonical_name: 洗车池
+    aliases: [车辆冲洗池]
+    cv_labels: [洗车池]
+  - canonical_id: vertical_transport_equipment
+    canonical_name: 垂直运输设备
+    aliases: []
+    cv_labels: [垂直运输设备]
+  - canonical_id: ramp
+    canonical_name: 坡道
+    aliases: [施工坡道]
+    cv_labels: [坡道]
+  - canonical_id: excavation_boundary
+    canonical_name: 基坑边线
+    aliases: [基坑边界线]
+    cv_labels: [基坑边线]
+  - canonical_id: material_yard
+    canonical_name: 材料堆场
+    aliases: [材料堆放区]
+    cv_labels: [材料堆场]
+  - canonical_id: weighbridge
+    canonical_name: 地磅
+    aliases: [汽车衡]
+    cv_labels: [地磅]
+  - canonical_id: site_laboratory
+    canonical_name: 现场试验室
+    aliases: [工地试验室]
+    cv_labels: [现场试验室]
+  - canonical_id: water_intake_point
+    canonical_name: 取水点
+    aliases: [临时取水点]
+    cv_labels: [取水点]
+  - canonical_id: fire_water_tank
+    canonical_name: 消防水箱
+    aliases: []
+    cv_labels: [消防水箱]
+  - canonical_id: box_transformer
+    canonical_name: 箱式变压器
+    aliases: [箱变]
+    cv_labels: [箱式变压器]

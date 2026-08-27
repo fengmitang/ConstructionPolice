@@ -4,5 +4,14 @@
 
 - 2026-08-27 从 `construction-police` 容器请求 `http://10.201.140.243:8080/api/detection/detect`，实际结果为 `ConnectError: [Errno 111] Connection refused`。
 - 同日尝试读取 `Toucming/yyh_yolo` 的 `backend/app/api/detection.py`、`backend/app/services/detection.py` 和 `backend/cache/*.json`；网页读取失败，sparse clone 因 GitHub 443 连接超时失败。
-- `tests/fixtures/cv/yyh_yolo_detection_response.json` 因此是依据已确认的真实字段层级构造的 cache-compatible fixture，并非声称从当前不可达仓库下载的原始缓存。
+- `tests/fixtures/cv/yyh_yolo_detection_response.json` 因此是依据已确认的真实字段层级构造的 cache-compatible fixture，并非声称从当前不可达仓库下载的原始缓存。`class_counts` 已按确认后的真实 category → `{count, items}` 契约校正。
+- fixture 中的具体 category 名称、检测项组合与颜色值仅用于契约测试，不作为 ConstructionPolice 领域分类或语义映射的数据来源。
 - 待上游可访问后，需要用 `backend/cache` 中一份代表性响应替换或核验该 fixture，重点确认 `bbox` 与 `color` 的实际编码形式。fixture 中继续移除巨大的 `detected_image` base64 字段。
+
+## Semantic alignment boundaries
+
+- `道路` 与 `施工道路` 当前保留为两个 canonical term；是否允许规则检索阶段建立上下位关系，待 Rule filtering 设计时确认。
+- `主门`、`永久性大门` 带有规则约束语义，当前不作为普通 `site_gate` alias；它们是否需要独立 canonical term，待真实 CV label 和 Rule 原子化后确认。
+- `施工电梯` 是一种可能的垂直运输设备，但当前不直接作为 `vertical_transport_equipment` alias，避免丢失设备子类型。
+- `办公区` 是区域概念，当前不作为 `site_office`（办公用房）alias。
+- `厕所`、`卫生间` 与 `临时卫生间` 当前统一到较宽的 `toilet` 概念；临时性要求应由后续 Rule 表达，不由 Semantic Alignment 判断。

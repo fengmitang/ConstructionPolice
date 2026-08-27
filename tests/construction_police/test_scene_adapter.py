@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from construction_police.domain import DrawingStage
 from construction_police.scene import (
     CVConnectionError,
     CVResponse,
@@ -23,6 +24,7 @@ def test_adapts_normal_detection_response() -> None:
         fixture_response(),
         scene_id="scene-1",
         drawing_id="drawing-1",
+        stage=DrawingStage.FOUNDATION,
         image_width=1600,
         image_height=900,
     )
@@ -42,7 +44,12 @@ def test_adapts_empty_detections() -> None:
         {"success": True, "data": {"detections": [], "class_counts": {}}}
     )
 
-    scene = SceneAdapter().adapt(response, scene_id="scene-empty", drawing_id="drawing-1")
+    scene = SceneAdapter().adapt(
+        response,
+        scene_id="scene-empty",
+        drawing_id="drawing-1",
+        stage=DrawingStage.MAIN_STRUCTURE,
+    )
 
     assert scene.elements == []
     assert scene.capabilities.has_bbox is False
@@ -53,7 +60,12 @@ def test_allows_missing_optional_detection_fields() -> None:
         {"success": True, "data": {"detections": [{"class": "  大门  "}]}}
     )
 
-    scene = SceneAdapter().adapt(response, scene_id="scene-partial", drawing_id="drawing-1")
+    scene = SceneAdapter().adapt(
+        response,
+        scene_id="scene-partial",
+        drawing_id="drawing-1",
+        stage=DrawingStage.DECORATION,
+    )
 
     element = scene.elements[0]
     assert element.raw_label == "大门"
@@ -78,7 +90,12 @@ def test_rejects_invalid_bbox(bbox) -> None:
     )
 
     with pytest.raises(SceneAdapterError, match="invalid bbox"):
-        SceneAdapter().adapt(response, scene_id="scene-invalid", drawing_id="drawing-1")
+        SceneAdapter().adapt(
+            response,
+            scene_id="scene-invalid",
+            drawing_id="drawing-1",
+            stage=DrawingStage.FOUNDATION,
+        )
 
 
 def test_rejects_missing_class_and_invalid_response() -> None:
@@ -86,7 +103,12 @@ def test_rejects_missing_class_and_invalid_response() -> None:
         {"success": True, "data": {"detections": [{"bbox": [1, 2, 3, 4]}]}}
     )
     with pytest.raises(SceneAdapterError, match="missing class"):
-        SceneAdapter().adapt(response, scene_id="scene-invalid", drawing_id="drawing-1")
+        SceneAdapter().adapt(
+            response,
+            scene_id="scene-invalid",
+            drawing_id="drawing-1",
+            stage=DrawingStage.FOUNDATION,
+        )
 
     with pytest.raises(ValidationError, match="require data"):
         CVResponse.model_validate({"success": True})
@@ -103,6 +125,7 @@ def test_propagates_cv_call_failure() -> None:
             adapter.from_image(
                 scene_id="scene-1",
                 drawing_id="drawing-1",
+                stage=DrawingStage.FOUNDATION,
                 filename="drawing.png",
                 content=b"image-bytes",
                 content_type="image/png",

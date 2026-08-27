@@ -3,6 +3,7 @@ from typing import Annotated
 from pydantic import Field, JsonValue, model_validator
 
 from construction_police.domain.common import DomainModel, Identifier, NonEmptyText
+from construction_police.domain.stages import DrawingStage
 
 Coordinate = Annotated[float, Field(allow_inf_nan=False)]
 
@@ -43,7 +44,7 @@ class SceneCapabilities(DomainModel):
 class SceneElement(DomainModel):
     element_id: Identifier
     raw_label: NonEmptyText
-    canonical_class: str | None = None
+    canonical_class: Identifier | None = None
     category: str | None = None
     confidence: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
     bbox: BoundingBox | None = None
@@ -54,6 +55,7 @@ class SceneElement(DomainModel):
 class SceneContext(DomainModel):
     scene_id: Identifier
     drawing_id: Identifier
+    stage: DrawingStage
     image_width: int | None = Field(default=None, gt=0)
     image_height: int | None = Field(default=None, gt=0)
     scale: float | None = Field(default=None, gt=0, allow_inf_nan=False)

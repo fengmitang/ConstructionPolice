@@ -6,12 +6,18 @@ from construction_police.scene.cv_client import (
     CVResponseError,
     CVTimeoutError,
 )
-from construction_police.scene.cv_models import CVDetection, CVDetectionData, CVResponse
+from construction_police.scene.cv_models import (
+    CVClassCountGroup,
+    CVDetection,
+    CVDetectionData,
+    CVResponse,
+)
 
 __all__ = [
     "CVClient",
     "CVClientError",
     "CVConnectionError",
+    "CVClassCountGroup",
     "CVDetection",
     "CVDetectionData",
     "CVResponse",

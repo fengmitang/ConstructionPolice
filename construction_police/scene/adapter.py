@@ -8,6 +8,7 @@ from construction_police.domain.scene import (
     SceneContext,
     SceneElement,
 )
+from construction_police.domain.stages import DrawingStage
 from construction_police.scene.cv_models import CVDetection, CVResponse
 
 
@@ -35,6 +36,7 @@ class SceneAdapter:
         *,
         scene_id: str,
         drawing_id: str,
+        stage: DrawingStage,
         image_width: int | None = None,
         image_height: int | None = None,
         scale: float | None = None,
@@ -67,6 +69,7 @@ class SceneAdapter:
             return SceneContext(
                 scene_id=scene_id,
                 drawing_id=drawing_id,
+                stage=stage,
                 image_width=resolved_width,
                 image_height=resolved_height,
                 scale=scale,
@@ -81,6 +84,7 @@ class SceneAdapter:
         *,
         scene_id: str,
         drawing_id: str,
+        stage: DrawingStage,
         filename: str,
         content: bytes,
         content_type: str = "application/octet-stream",
@@ -99,6 +103,7 @@ class SceneAdapter:
             response,
             scene_id=scene_id,
             drawing_id=drawing_id,
+            stage=stage,
             image_width=image_width,
             image_height=image_height,
             scale=scale,
