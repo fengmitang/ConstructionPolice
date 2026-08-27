@@ -65,6 +65,7 @@ class Evidence(DomainModel):
     tool: Identifier
     args: dict[str, JsonValue] = Field(default_factory=dict)
     value: JsonValue = None
+    verifiability: Verifiability = Verifiability.VERIFIABLE
     element_ids: list[Identifier] = Field(default_factory=list)
     raw_values: dict[str, JsonValue] = Field(default_factory=dict)
     missing_capabilities: list[Identifier] = Field(default_factory=list)

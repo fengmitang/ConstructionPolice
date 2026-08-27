@@ -14,6 +14,7 @@ ConstructionPolice MVP 面向施工平面图：从图纸识别得到标准场景
 - **Task 4：DomainTerm 与 Semantic Alignment。** 建立 20 个首批术语及 exact、CV label、alias、embedding、LLM、unresolved 对齐链路，并将稳定 `canonical_id` 写入场景图元。
 - **Task 5：真实 Rule 数据。** 从真实规范整理 12 条原子 Rule，建立可校验、可加载的 MVP RuleSet；SIMPLE Rule 当前仅使用最小 `exists`、`count` verification spec，能力不足的空间关系保持 COMPLEX。
 - **Task 6：Rule Scope 与 Hybrid Rule Retrieval。** 建立确定性 RuleScopeSelector，以及 Qdrant Dense、中文 BM25、RRF、可替换 Reranker 与 Mandatory Rule Injection；必审范围不由语义检索 top-k 决定。
+- **Task 7：Deterministic Audit Tools。** 建立由 verification spec 驱动的统一确定性执行器，支持按 canonical class 执行 `exists` 与 `count + minimum`，输出包含观察数量、验证条件、命中图元和可验证性的 Evidence。
 
 ## 3. 当前稳定架构
 
@@ -24,6 +25,8 @@ Image
 → Semantic Alignment
 → RuleScopeSelector
 → Required Rule Bundle
+→ Deterministic Audit Tools
+→ Evidence
 → Audit
 ```
 
@@ -53,6 +56,7 @@ FastAPI 独立主链路当前提供 `/health`；上传审查 API、Rule 检索�
 - MVP RuleSet：`data/rules/mvp_rules.yaml`，包含 12 条来源可追踪的原子 Rule，其中 7 条 SIMPLE、5 条 COMPLEX；规范原文未提供正式版本号，规则使用源文件 SHA-256 标识当前快照。
 - RuleSet 加载入口：`construction_police.rules.load_rule_set`，同时校验 Rule Schema、rule_id 唯一性和实体 canonical_id 存在性。
 - 必审范围入口：`construction_police.rules.RuleScopeSelector`，输出当前阶段完整 Required Rule Bundle。
+- SIMPLE Rule 执行入口：`construction_police.audit.DeterministicRuleExecutor`；当前支持 `exists`、`count + minimum`，只产出事实与验证结果，不负责判定扣分或汇总计分。
 - Rule Retrieval 入口：`construction_police.retrieval.HybridRuleRetriever`；结果保留 dense/sparse rank 与 score、RRF score、可选 rerank score 和 mandatory 注入标记。
 - Docker Compose 提供独立 Qdrant 服务和持久化 volume；Python Dense provider 与 Qdrant backend 解耦，测试可注入确定性 provider/client double。
 - CV fixture：`tests/fixtures/cv/yyh_yolo_detection_response.json`；符合已确认字段层级及 `class_counts` 契约，但目前是构造的 cache-compatible fixture，并非已从上游缓存下载的原始样本。
@@ -61,13 +65,12 @@ FastAPI 独立主链路当前提供 `/health`；上传审查 API、Rule 检索�
 
 ## 6. 当前开发位置
 
-Task 0–Task 6 已完成。下一开发阶段是 **Task 7：Deterministic Audit Tools**；尚未开始 Geometry Tool、LangGraph、Agent、Judge 或 Report 开发。
+Task 0–Task 7 已完成。下一开发阶段是 **Task 8：Audit Workflow**；尚未开始 Geometry Tool、LangGraph、Agent、Judge、Scorer 或 Report 开发。
 
 ## 7. 后续开发顺序
 
 ```text
-Task 7 Deterministic Audit Tools
-→ Task 8 Audit Workflow
+Task 8 Audit Workflow
 ```
 ## 8. 外部依赖状态
 
