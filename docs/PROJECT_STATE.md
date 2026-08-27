@@ -36,10 +36,11 @@ Image
 - **Task 7：当前确定性审查能力。** 建立按 canonical class 查找元素、统计数量和判断存在性的确定性能力。
 - **Task 8：Audit Workflow。** 使用 LangGraph 串联确定性 Rule Scope、逐规则遍历和 AuditState 聚合。
 - **Task 8.1：Audit Architecture Realignment。** Rule 正式契约移除执行预分类和人工执行规格；12 条 Rule 数据同步迁移；AuditWorkflow 统一为 `select_scope → select_rule → advance`，所有 Required Rules 按顺序经过同一路径；exists/count 能力保留为与 Rule 无关的确定性辅助函数。
+- **Task 9：Unified Audit Tools。** 建立统一 `ToolResult`、Tool 协议和 `ToolRegistry`，支持注册、查找、可序列化 Tool specs、Pydantic 参数校验和统一调用；默认注册 `find_elements`、`count_elements`、`element_exists` 三个 Scene Tool，并复用 Task 8.1 的底层确定性函数。
 
 ## 3. 当前代码状态
 
-当前分支 `feature/task-8-audit-workflow` 已完成 Task 8.1。现有最小工作流为：
+当前分支 `feature/task-9-unified-audit-tools` 已完成 Task 9。现有最小工作流保持为：
 
 ```text
 SceneContext
@@ -51,7 +52,7 @@ SceneContext
 → AuditState
 ```
 
-本阶段只完成 Required Rules 的统一遍历，不执行规则审查，也不生成 Evidence 或 RuleResult。Task 9 将在该统一路径上建设 Tool 层。
+工作流当前只完成 Required Rules 的统一遍历，不执行规则审查，也不生成 Evidence 或 RuleResult。统一 Tool 层已独立可用，尚未接入 AuditWorkflow；Task 10 将在该路径上实现 AuditAgent 与动态 Tool Calling 循环。
 
 ## 4. 已确认的正式架构决策
 
@@ -66,6 +67,9 @@ SceneContext
 - AuditAgent 针对每条实际需要审查的 Rule，根据 Rule 自然语言、相关 `SceneContext`、Semantic Alignment、Scene capabilities 和可用 Tool schema 动态生成 AuditPlan 并调用 Tool。
 - 每条 Rule 使用隔离的短期 Agent 上下文；不建立长期对话 Memory，不把完整历史 Trace 反复输入模型。
 - Tool 只负责确定性事实计算和数据查询，包括元素查找、数量、距离、区域、覆盖、连接等，不产生最终状态或扣分。
+- `ToolResult` 只表达客观工具结果，包含 success、value、命中图元、原始值、缺失能力和错误，不包含 Rule 判定或扣分。
+- Tool 通过稳定 name、description、Pydantic input schema 和 invoke 契约提供能力；`ToolRegistry` 统一管理注册、发现、参数校验和调用。
+- Registry 的重复注册、未知 Tool 和非法参数使用同一 Tool Registry 异常族；Tool 实际执行失败返回结构化失败 `ToolResult`。
 - Evidence 是结构化、可复核的 Tool Observation，不能由 LLM 自由编造。
 - 缺少 scale、polygon、topology、作业半径或其他必要能力时不推测，进入 `NEED_REVIEW` 或相应不可审状态。
 - Deterministic Judge 根据 Rule、Applicability / Dependency、AuditPlan、Evidence、能力缺失和执行错误产生最终结果。
@@ -89,7 +93,7 @@ SceneContext
 - Hybrid Retrieval 基础设施：Qdrant、BM25、RRF、Reranker、Mandatory Rule Injection 及 provider 降级边界。
 - Docker、Docker Compose、FastAPI 基线和 Qdrant 服务。
 - AuditPlan、Evidence、RuleResult、AuditState 等领域模型中仍适合目标架构的部分。
-- 当前 exists / count 的确定性元素查找、计数和存在性判断能力。
+- 统一 Tool 层，以及当前 find / count / exists 的确定性元素查找、计数和存在性判断能力。
 - 现有测试、fixture 与可注入 provider/client double 中仍符合新职责边界的部分。
 
 以上能力在后续任务中按目标契约迁移或复用，不作为独立快速路径保留。
@@ -102,6 +106,7 @@ SceneContext
 - RuleSet 加载入口：`construction_police.rules.load_rule_set`，当前同时校验 Rule Schema、rule_id 唯一性和实体 canonical_id 存在性。
 - 必审范围入口：`construction_police.rules.RuleScopeSelector`，输出当前阶段完整 Required Rule Bundle。
 - 当前确定性辅助入口：`construction_police.audit.find_elements`、`count_elements`、`element_exists`；只读取 `SceneContext`，不依赖 Rule 执行契约。
+- 统一 Tool 入口：`construction_police.tools.ToolRegistry` 与 `build_default_tool_registry`；默认 Tool 为 `find_elements`、`count_elements`、`element_exists`。
 - 当前工作流入口：`construction_police.workflow.AuditWorkflow`，按 RuleSet 顺序遍历当前阶段全部 Required Rules，只记录 scope selection 和 rule selection 事件。
 - Rule Retrieval 入口：`construction_police.retrieval.HybridRuleRetriever`，结果保留 dense/sparse rank 与 score、RRF score、可选 rerank score 和 mandatory 注入标记。
 - Docker Compose 提供独立 Qdrant 服务和持久化 volume；Python Dense provider 与 Qdrant backend 解耦，测试可注入确定性 provider/client double。
@@ -111,12 +116,11 @@ SceneContext
 
 ## 7. 当前开发位置
 
-Task 0–Task 8.1 已完成。下一阶段是 **Task 9：Unified Audit Tools**。尚未实现统一 Tool schema/registry/invoke、AuditAgent 动态审查循环、Applicability / Dependency、Deterministic Judge、Scorer、正式 Audit Trace 或 Report。
+Task 0–Task 9 已完成。下一阶段是 **Task 10：AuditAgent + Dynamic Audit Loop**。尚未实现 AuditAgent 动态审查循环、Applicability / Dependency、Deterministic Judge、Scorer、正式 Audit Trace 或 Report。
 
 ## 8. 后续开发顺序
 
 ```text
-Task 9    Unified Audit Tools
 Task 10   AuditAgent + Dynamic Audit Loop
 Task 11   Applicability / Dependency + Deterministic Judge
 Task 12   Audit Trace
@@ -126,7 +130,6 @@ Task 14   E2E Evaluation
 
 阶段边界：
 
-- Task 9 统一 Tool 层并复用 exists / count。
 - Task 10 建立单一 AuditAgent 的计划—调用—观察循环和 Rule 级上下文隔离。
 - Task 11 加入适用性、依赖阻断、确定性判定及重复扣分防护。
 - Task 12 将 Raw Audit Trace 作为正式数据结构化保留。

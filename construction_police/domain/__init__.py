@@ -26,6 +26,7 @@ from construction_police.domain.scene import (
 )
 from construction_police.domain.semantics import AlignmentMethod, DomainTerm, SemanticMapping
 from construction_police.domain.stages import DrawingStage
+from construction_police.domain.tools import ToolResult
 
 __all__ = [
     "AlignmentMethod",
@@ -51,5 +52,6 @@ __all__ = [
     "SceneElement",
     "SemanticMapping",
     "ToolStep",
+    "ToolResult",
     "Verifiability",
 ]
